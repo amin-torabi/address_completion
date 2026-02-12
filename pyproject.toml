@@ -16,6 +16,6 @@ dependencies = [
 
 [[tool.mypy.overrides]]
 module = [
-    "dash_bootstrap_components.*", "layout.*", "callbacks.*"
+    "dash_bootstrap_components.*", "layout.*", "callbacks.*", "utils.*", "databricks.vector_search.*"
 ]
 ignore_missing_imports = true
