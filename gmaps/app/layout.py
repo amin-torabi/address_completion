@@ -18,7 +18,10 @@ layout = dbc.Container(
                             },
                         ),
                         html.P(
-                            "Enter an address to receive real-time suggestions powered by Google Maps",
+                            [
+                                "Enter an address to receive real-time suggestions powered by ",
+                                html.Strong("Google Maps"),
+                            ],
                             className="text-center text-muted mb-0",
                         ),
                     ],
