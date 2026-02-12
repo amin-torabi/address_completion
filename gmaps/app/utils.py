@@ -1,15 +1,19 @@
-from dotenv import load_dotenv
 import os
-import requests
 
+import requests
+from dotenv import load_dotenv
 
 load_dotenv()
 GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY")
+INPUT_TEXT_MIN_LENGTH = 3
 
 
-def get_place_suggestions(input_text, country_code=None):
-    """Fetch suggestions from Google Places API"""
-    if not input_text or len(input_text) < 3:
+def get_place_suggestions(
+    input_text: str,
+    country_code: str | None = None,
+) -> list[dict]:
+    """Fetch suggestions from Google Places API."""
+    if not input_text or len(input_text) < INPUT_TEXT_MIN_LENGTH:
         return []
 
     url = "https://maps.googleapis.com/maps/api/place/autocomplete/json"
@@ -20,9 +24,12 @@ def get_place_suggestions(input_text, country_code=None):
         params["components"] = f"country:{country_code}"
 
     try:
-        response = requests.get(url, params=params)
+        response = requests.get(url, params=params, timeout=10)
         data = response.json()
-
+    except requests.exceptions.RequestException as e:
+        print(f"Request error: {e}")
+        return []
+    else:
         if data.get("status") == "OK":
             predictions = data.get("predictions", [])
 
@@ -49,30 +56,26 @@ def get_place_suggestions(input_text, country_code=None):
                             {
                                 "description": description,
                                 "place_id": prediction["place_id"],
-                            }
+                            },
                         )
                 return suggestions
-            else:
-                # Normal case - return all suggestions for the selected country
-                suggestions = []
-                for prediction in predictions:
-                    suggestions.append(
-                        {
-                            "description": prediction["description"],
-                            "place_id": prediction["place_id"],
-                        }
-                    )
-                return suggestions
-        else:
-            print(f"API Error: {data.get('status')}")
-            return []
-    except Exception as e:
-        print(f"Request error: {e}")
+
+            # Normal case - return all suggestions for the selected country
+            suggestions = []
+            for prediction in predictions:
+                suggestions.append(
+                    {
+                        "description": prediction["description"],
+                        "place_id": prediction["place_id"],
+                    },
+                )
+            return suggestions
+        print(f"API Error: {data.get('status')}")
         return []
 
 
-def get_place_details(place_id):
-    """Fetch detailed information including postal code and validation status for a specific place"""
+def get_place_details(place_id: str) -> dict | None:
+    """Fetch detailed information including postal code and validation status for a specific place."""
     url = "https://maps.googleapis.com/maps/api/place/details/json"
     params = {
         "place_id": place_id,
@@ -81,9 +84,12 @@ def get_place_details(place_id):
     }
 
     try:
-        response = requests.get(url, params=params)
+        response = requests.get(url, params=params, timeout=10)
         data = response.json()
-
+    except requests.exceptions.RequestException as e:
+        print(f"Place Details request error: {e}")
+        return None
+    else:
         if data.get("status") == "OK":
             result = data.get("result", {})
             address_components = result.get("address_components", [])
@@ -110,21 +116,20 @@ def get_place_details(place_id):
                 "postal_code": postal_code,
                 "validation_status": validation_status,
             }
-        else:
-            print(f"Place Details API Error: {data.get('status')}")
-            return None
-    except Exception as e:
-        print(f"Place Details request error: {e}")
+        print(f"Place Details API Error: {data.get('status')}")
         return None
 
 
-def determine_validation_status(street_number, route):
+def determine_validation_status(
+    street_number: str | None,
+    route: str | None,
+) -> dict[str, str]:
     """
-    Determine validation status based on address completeness
+    Determine validation status based on address completeness.
+
     Returns: dict with status ("verified" or "partial") and icon
     """
     # Simple rule: if both street_number and route exist, it's verified
     if street_number and route:
         return {"status": "verified", "icon": "✅"}
-    else:
-        return {"status": "partial", "icon": "⚠️"}
+    return {"status": "partial", "icon": "⚠️"}

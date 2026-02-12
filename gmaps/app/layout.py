@@ -1,5 +1,5 @@
-from dash import html, dcc
 import dash_bootstrap_components as dbc
+from dash import dcc, html
 
 layout = dbc.Container(
     [
@@ -30,7 +30,7 @@ layout = dbc.Container(
                         dbc.Label("Country", className="fw-bold mb-2"),
                         dcc.Dropdown(
                             id="country-dropdown",
-                            options=[
+                            options=[  # type: ignore[arg-type]
                                 {"label": "🇺🇸 United States", "value": "us"},
                                 {"label": "🇨🇦 Canada", "value": "ca"},
                                 {"label": "🇦🇺 Australia", "value": "au"},
@@ -62,7 +62,7 @@ layout = dbc.Container(
                         ),
                         # Selected address
                         html.Div(id="selected-address"),
-                    ]
+                    ],
                 ),
             ],
             className="shadow-lg",

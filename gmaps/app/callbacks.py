@@ -1,7 +1,11 @@
+from typing import Any
+
 import dash
-from dash import Input, Output, State, html, ctx, ALL, callback
 import dash_bootstrap_components as dbc
-from utils import get_place_suggestions, get_place_details
+from dash import ALL, Input, Output, State, callback, ctx, html
+from utils import get_place_details, get_place_suggestions
+
+INPUT_TEXT_MIN_LENGTH = 3
 
 
 @callback(
@@ -15,8 +19,11 @@ from utils import get_place_suggestions, get_place_details
         Input("country-dropdown", "value"),
     ],
 )
-def update_suggestions(input_value, country_code):
-    if not input_value or len(input_value) < 3:
+def update_suggestions(
+    input_value: str | None,
+    country_code: str | None,
+) -> tuple[list[Any]] | dbc.ListGroup | dict[str, Any] | list[dict[str, Any]]:
+    if not input_value or len(input_value) < INPUT_TEXT_MIN_LENGTH:
         return [], {"display": "none"}, []
 
     suggestions = get_place_suggestions(input_value, country_code)
@@ -34,7 +41,7 @@ def update_suggestions(input_value, country_code):
                 n_clicks=0,
                 action=True,
                 className="border-0 border-bottom",
-            )
+            ),
         )
 
     container_style = {
@@ -67,7 +74,10 @@ def update_suggestions(input_value, country_code):
     [State("suggestions-store", "data")],
     prevent_initial_call=True,
 )
-def select_address(n_clicks_list, suggestions_data):
+def select_address(
+    n_clicks_list: list[int],
+    suggestions_data: list[dict[str, Any]],
+) -> tuple[dbc.Alert | Any, dict[str, str] | Any, str | Any]:
     # Check if any suggestion was clicked
     if not ctx.triggered or not any(n_clicks_list):
         return dash.no_update, dash.no_update, dash.no_update
@@ -124,7 +134,8 @@ def select_address(n_clicks_list, suggestions_data):
                                 html.Div(
                                     [
                                         html.Strong(
-                                            "✉️ Postal Code", className="d-block mb-2"
+                                            "✉️ Postal Code",
+                                            className="d-block mb-2",
                                         ),
                                         html.Div(
                                             (
@@ -134,7 +145,7 @@ def select_address(n_clicks_list, suggestions_data):
                                             ),
                                             className="ms-4",
                                         ),
-                                    ]
+                                    ],
                                 )
                                 if postal_code or validation["status"] != "verified"
                                 else None

@@ -1,7 +1,6 @@
-from dash import Dash
+import callbacks  # noqa: F401
 import dash_bootstrap_components as dbc
-
-import callbacks
+from dash import Dash
 from layout import layout
 
 app = Dash(
