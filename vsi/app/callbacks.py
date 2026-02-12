@@ -1,11 +1,90 @@
+from typing import Any
+
 import dash
-from dash import Input, Output, State, html
 import dash_bootstrap_components as dbc
+from dash import Dash, Input, Output, State, html
+from databricks.vector_search.client import (
+    VectorSearchIndex,
+)
 from utils import format_search_results
 
+INPUT_MIN_LENGTH = 4
 
-def register_callbacks(app, index):
-    """Register all callbacks for the app"""
+
+def _build_search_query(search_query: str, country_filter: str | None) -> str:
+    """Build search query with optional country filter."""
+    if country_filter:
+        return f"{search_query} {country_filter}"
+    return search_query
+
+
+def _create_suggestion_list(
+    formatted_results: list[dict[str, Any]],
+) -> dbc.ListGroup:
+    """Create a list of suggestion items for display."""
+    suggestion_items = [
+        dbc.ListGroupItem(
+            [
+                html.Div(
+                    [
+                        html.Strong(f"{result['Address1']}"),
+                        html.Br(),
+                        html.Small(
+                            f"{result['City']}, {result['State']} {result['Postal Code']}, {result['Country']}",
+                            className="text-muted",
+                        ),
+                    ],
+                ),
+            ],
+            id={"type": "suggestion-item", "index": i},
+            action=True,
+            className="suggestion-item",
+        )
+        for i, result in enumerate(formatted_results)
+    ]
+
+    return dbc.ListGroup(
+        suggestion_items,
+        className="position-absolute w-100 mt-1 shadow-lg",
+        style={"zIndex": 1000, "maxHeight": "400px", "overflowY": "auto"},
+    )
+
+
+def _create_selected_address_card(selected: dict[str, Any]) -> dbc.Card:
+    """Create a card displaying the selected address."""
+    return dbc.Card(
+        [
+            dbc.CardHeader(
+                [
+                    html.I(className="bi bi-check-circle me-2"),
+                    "Selected Address",
+                ],
+                className="bg-success text-white fw-bold",
+            ),
+            dbc.CardBody(
+                [
+                    html.H5(selected["Address1"], className="mb-2"),
+                    html.P(
+                        f"{selected['City']}, {selected['State']} {selected['Postal Code']}",
+                        className="mb-1",
+                    ),
+                    html.P(
+                        f"Country: {selected['Country']}",
+                        className="mb-1 text-muted",
+                    ),
+                    html.P(
+                        f"Similarity Score: {selected.get('Similarity', 'N/A')}",
+                        className="mb-0 text-muted",
+                    ),
+                ],
+            ),
+        ],
+        className="mt-3 border-0 shadow-sm",
+    )
+
+
+def register_callbacks(app: Dash, index: VectorSearchIndex | None) -> None:
+    """Register all callbacks for the app."""
 
     @app.callback(
         [
@@ -17,11 +96,13 @@ def register_callbacks(app, index):
         [State("country-dropdown", "value")],
         prevent_initial_call=True,
     )
-    def fetch_suggestions(search_query, country_filter):
-        """Fetch address suggestions as user types"""
-
+    def fetch_suggestions(
+        search_query: str | None,
+        country_filter: str | None,
+    ) -> tuple[list[dict[str, Any]], dict[str, str], list[Any]]:
+        """Fetch address suggestions as user types."""
         # Hide suggestions if input is too short
-        if not search_query or len(search_query.strip()) < 4:
+        if not search_query or len(search_query.strip()) < INPUT_MIN_LENGTH:
             return [], {"display": "none"}, []
 
         if index is None:
@@ -29,9 +110,7 @@ def register_callbacks(app, index):
 
         try:
             # Build search query with country filter
-            modified_query = search_query
-            if country_filter:
-                modified_query = f"{search_query} {country_filter}"
+            modified_query = _build_search_query(search_query, country_filter)
 
             # Query the vector search index
             results = index.similarity_search(
@@ -68,32 +147,7 @@ def register_callbacks(app, index):
             formatted_results = format_search_results(data_array, scores)
 
             # Create suggestion buttons
-            suggestion_items = [
-                dbc.ListGroupItem(
-                    [
-                        html.Div(
-                            [
-                                html.Strong(f"{result['Address1']}"),
-                                html.Br(),
-                                html.Small(
-                                    f"{result['City']}, {result['State']} {result['Postal Code']}, {result['Country']}",
-                                    className="text-muted",
-                                ),
-                            ]
-                        ),
-                    ],
-                    id={"type": "suggestion-item", "index": i},
-                    action=True,
-                    className="suggestion-item",
-                )
-                for i, result in enumerate(formatted_results)
-            ]
-
-            suggestions_list = dbc.ListGroup(
-                suggestion_items,
-                className="position-absolute w-100 mt-1 shadow-lg",
-                style={"zIndex": 1000, "maxHeight": "400px", "overflowY": "auto"},
-            )
+            suggestions_list = _create_suggestion_list(formatted_results)
 
             return (
                 formatted_results,
@@ -101,7 +155,7 @@ def register_callbacks(app, index):
                 suggestions_list,
             )
 
-        except Exception as e:
+        except (ValueError, KeyError, ConnectionError, RuntimeError) as e:
             print(f"Error fetching suggestions: {e}")
             return [], {"display": "none"}, []
 
@@ -114,9 +168,14 @@ def register_callbacks(app, index):
         [State("suggestions-store", "data")],
         prevent_initial_call=True,
     )
-    def select_address(n_clicks, suggestions):
-        """Handle address selection from suggestions"""
-
+    def select_address(
+        n_clicks: list[int | None],
+        suggestions: list[dict[str, Any]] | None,
+    ) -> tuple[
+        dbc.Card | type[dash._callback.NoUpdate],
+        dict[str, str] | type[dash._callback.NoUpdate],
+    ]:
+        """Handle address selection from suggestions."""
         # Check if any suggestion was clicked
         if not any(n_clicks):
             return dash.no_update, dash.no_update
@@ -130,35 +189,7 @@ def register_callbacks(app, index):
         selected = suggestions[clicked_index]
 
         # Create selected address display
-        selected_display = dbc.Card(
-            [
-                dbc.CardHeader(
-                    [
-                        html.I(className="bi bi-check-circle me-2"),
-                        "Selected Address",
-                    ],
-                    className="bg-success text-white fw-bold",
-                ),
-                dbc.CardBody(
-                    [
-                        html.H5(selected["Address1"], className="mb-2"),
-                        html.P(
-                            f"{selected['City']}, {selected['State']} {selected['Postal Code']}",
-                            className="mb-1",
-                        ),
-                        html.P(
-                            f"Country: {selected['Country']}",
-                            className="mb-1 text-muted",
-                        ),
-                        html.P(
-                            f"Similarity Score: {selected.get('Similarity', 'N/A')}",
-                            className="mb-0 text-muted",
-                        ),
-                    ]
-                ),
-            ],
-            className="mt-3 border-0 shadow-sm",
-        )
+        selected_display = _create_selected_address_card(selected)
 
         # Hide suggestions after selection
         return selected_display, {"display": "none"}
