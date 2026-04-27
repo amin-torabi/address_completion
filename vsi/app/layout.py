@@ -29,21 +29,48 @@ layout = dbc.Container(
                 ),
                 dbc.CardBody(
                     [
-                        # Country filter
-                        dbc.Label("Country", className="fw-bold mb-2"),
-                        dcc.Dropdown(
-                            id="country-dropdown",
-                            options=[  # type: ignore[arg-type]
-                                {"label": "🇺🇸 United States", "value": "us"},
-                                {"label": "🇨🇦 Canada", "value": "ca"},
-                                {"label": "🇦🇺 Australia", "value": "au"},
-                                {"label": "🇳🇿 New Zealand", "value": "nz"},
-                                {"label": "🇬🇧 United Kingdom", "value": "uk"},
-                                {"label": "🌍 All Countries", "value": ""},
+                        # Filters row
+                        dbc.Row(
+                            [
+                                dbc.Col(
+                                    [
+                                        dbc.Label("Country", className="fw-bold mb-2"),
+                                        dcc.Dropdown(
+                                            id="country-dropdown",
+                                            options=[  # type: ignore[arg-type]
+                                                {"label": "🇺🇸 United States", "value": "USA"},
+                                                {"label": "🇨🇦 Canada", "value": "CAN"},
+                                                {"label": "🇦🇺 Australia", "value": "AUS"},
+                                                {"label": "🇳🇿 New Zealand", "value": "NZL"},
+                                                {"label": "🇬🇧 United Kingdom", "value": "GBR"},
+                                                {"label": "🌍 All Countries", "value": ""},
+                                            ],
+                                            value="",
+                                            placeholder="Filter by country",
+                                            className="mb-3",
+                                        ),
+                                    ],
+                                    md=6,
+                                ),
+                                dbc.Col(
+                                    [
+                                        dbc.Label("Postal Code (Optional)", className="fw-bold mb-2"),
+                                        dbc.Input(
+                                            id="postal-code-input",
+                                            type="text",
+                                            placeholder="e.g., 10001, M5H 2N2",
+                                            debounce=True,
+                                            className="mb-1",
+                                        ),
+                                        html.Small(
+                                            "Exact match filter - leave blank for broader results",
+                                            className="text-muted",
+                                        ),
+                                    ],
+                                    md=6,
+                                ),
                             ],
-                            value="",
-                            placeholder="Filter by country",
-                            className="mb-3",
+                            className="mb-0",
                         ),
                         # Address input
                         dbc.Label("Address", className="fw-bold mb-2"),
